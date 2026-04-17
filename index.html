@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Attendance Control</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --card: #ffffff;
+            --text: #1b1f2a;
+            --muted: #586174;
+            --primary: #1463ff;
+            --primary-dark: #0d4ed1;
+            --danger: #c62828;
+            --success: #2e7d32;
+            --border: #dbe1ea;
+            --amber: #a36b00;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Segoe UI, Tahoma, sans-serif;
+            color: var(--text);
+            background: radial-gradient(circle at 20% 10%, #dfe9ff 0%, var(--bg) 48%);
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 980px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(19, 33, 68, 0.12);
+            padding: 24px;
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 6px;
+            letter-spacing: 0.3px;
+        }
+
+        .subtitle {
+            margin: 0 0 22px;
+            color: var(--muted);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
+        }
+
+        .panel {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            background: #fbfcff;
+        }
+
+        .panel h2 {
+            margin: 0 0 10px;
+            font-size: 17px;
+        }
+
+        .panel p {
+            margin: 0 0 10px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .name-row {
+            display: grid;
+            grid-template-columns: 1fr 120px 130px;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        input {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        input[type="number"] {
+            width: 100%;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            border: none;
+            background: var(--primary);
+            color: #fff;
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 120ms ease, opacity 120ms ease;
+        }
+
+        button.secondary {
+            background: #364153;
+        }
+
+        button.warn {
+            background: #9c6b00;
+        }
+
+        button.negative {
+            background: #b3261e;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        button:hover:enabled {
+            transform: translateY(-1px);
+            background: var(--primary-dark);
+        }
+
+        .status {
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            border: 1px solid var(--border);
+            background: #fff;
+        }
+
+        .status span {
+            font-weight: 700;
+        }
+
+        .ok { color: var(--success); }
+        .err { color: var(--danger); }
+        .warn-text { color: var(--amber); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            font-size: 13px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            padding: 8px;
+        }
+
+        th {
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        #output {
+            margin-top: 14px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fbfcff;
+            padding: 12px;
+            min-height: 140px;
+            white-space: pre-wrap;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            max-height: 260px;
+            overflow: auto;
+        }
+
+        @media (max-width: 680px) {
+            .name-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Face Attendance Control</h1>
+        <p class="subtitle">One page for enrolling faces, training recognition, starting attendance, and viewing logs.</p>
+
+        <div class="grid">
+            <section class="panel">
+                <h2>1) Add New Face</h2>
+                <p>Provide a student name and auto-capture clear face images.</p>
+                <div class="name-row">
+                    <input id="student-name" type="text" placeholder="Student name (example: John Doe)" />
+                    <input id="capture-count" type="number" min="5" max="50" value="20" title="Target image count" />
+                    <input id="capture-interval" type="number" min="120" max="2000" value="300" title="Interval ms" />
+                </div>
+                <div class="actions">
+                    <button id="capture-btn">Capture Faces</button>
+                    <button id="refresh-status-btn" class="secondary">Refresh Status</button>
+                </div>
+                <div id="dataset-status" class="status">Dataset: <span>unknown</span></div>
+            </section>
+
+            <section class="panel">
+                <h2>2) Train Model</h2>
+                <p>Train face encodings after adding at least one student.</p>
+                <div class="actions">
+                    <button id="train-btn">Train Model</button>
+                </div>
+                <div id="model-status" class="status">Model: <span>not trained</span></div>
+            </section>
+
+            <section class="panel">
+                <h2>3) Attendance Scan</h2>
+                <p>Start continuous scan and stop when class session ends.</p>
+                <div class="actions">
+                    <button id="start-run-btn" class="warn">Start Attendance</button>
+                    <button id="stop-run-btn" class="negative">Stop Attendance</button>
+                </div>
+                <div id="run-status" class="status">Attendance: <span>stopped</span></div>
+            </section>
+
+            <section class="panel">
+                <h2>4) Attendance Log</h2>
+                <p>Latest rows appear first.</p>
+                <div class="actions">
+                    <button id="log-refresh-btn" class="secondary">Refresh Log</button>
+                    <button id="log-clear-btn" class="negative">Clear Log</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Name</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-table-body">
+                        <tr><td colspan="3">No records yet.</td></tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <div id="output"></div>
+    </div>
+
+    <script>
+        const output = document.getElementById('output');
+        const tableBody = document.getElementById('log-table-body');
+        const nameInput = document.getElementById('student-name');
+        const countInput = document.getElementById('capture-count');
+        const intervalInput = document.getElementById('capture-interval');
+        const buttons = document.querySelectorAll('button');
+        let busy = false;
+
+        function setBusy(nextBusy) {
+            busy = nextBusy;
+            buttons.forEach((button) => {
+                if (button.id === 'refresh-status-btn' || button.id === 'log-refresh-btn') {
+                    button.disabled = false;
+                } else {
+                    button.disabled = nextBusy;
+                }
+            });
+        }
+
+        function setStatus(id, text, cls = '') {
+            const element = document.querySelector('#' + id + ' span');
+            element.textContent = text;
+            element.className = cls;
+        }
+
+        function writeLine(text, type = '') {
+            const line = document.createElement('div');
+            if (type) line.className = type;
+            line.textContent = text;
+            output.prepend(line);
+        }
+
+        async function callApi(path, options = {}) {
+            if (!options.background) setBusy(true);
+            try {
+                const response = await fetch(path, options);
+                const data = await response.json();
+                if (!response.ok) {
+                    writeLine('Request failed: ' + (data.message || 'Unknown error'), 'err');
+                } else {
+                    writeLine(data.message || 'Success', 'ok');
+                }
+
+                if (data.stdout) writeLine('stdout: ' + data.stdout);
+                if (data.stderr) writeLine('stderr: ' + data.stderr, 'err');
+                return { response, data };
+            } catch (error) {
+                writeLine('Network/server error: ' + error.message, 'err');
+                return null;
+            } finally {
+                if (!options.background) setBusy(false);
+            }
+        }
+
+        function renderLogRows(rows) {
+            if (!rows || rows.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="3">No attendance records yet.</td></tr>';
+                return;
+            }
+
+            tableBody.innerHTML = rows
+                .slice(0, 100)
+                .map((row) => {
+                    const timestamp = row[0] || '-';
+                    const name = row[1] || '-';
+                    const confidence = row[2] || '-';
+                    return `<tr><td>${timestamp}</td><td>${name}</td><td>${confidence}</td></tr>`;
+                })
+                .join('');
+        }
+
+        async function refreshStatus(background = false) {
+            const result = await callApi('/status', { method: 'GET', background });
+            if (!result || !result.data.success) return;
+
+            const data = result.data.data || {};
+            const dataset = data.dataset || {};
+            setStatus('dataset-status', `${dataset.students || 0} students, ${dataset.total_images || 0} images`, 'ok');
+
+            if (data.model_ready) {
+                setStatus('model-status', 'trained', 'ok');
+            } else {
+                setStatus('model-status', 'not trained', 'warn-text');
+            }
+
+            if (data.attendance_running) {
+                const started = data.attendance_started_at ? ` since ${new Date(data.attendance_started_at).toLocaleTimeString()}` : '';
+                setStatus('run-status', 'running' + started, 'ok');
+            } else {
+                setStatus('run-status', 'stopped', 'warn-text');
+            }
+
+            if (!busy) {
+                document.getElementById('start-run-btn').disabled = !data.model_ready || data.attendance_running;
+                document.getElementById('stop-run-btn').disabled = !data.attendance_running;
+            }
+        }
+
+        async function refreshLog(background = false) {
+            const result = await callApi('/attendance-log', { method: 'GET', background });
+            if (!result || !result.data.success) return;
+            const rows = (result.data.data && result.data.data.rows) || [];
+            renderLogRows(rows);
+        }
+
+        document.getElementById('capture-btn').addEventListener('click', () => {
+            const name = (nameInput.value || '').trim();
+            if (!name) {
+                writeLine('Please enter a student name before capture.', 'err');
+                return;
+            }
+
+            const payload = {
+                target_count: Number(countInput.value || 20),
+                interval_ms: Number(intervalInput.value || 300),
+                camera_index: 0,
+            };
+
+            callApi('/capture/' + encodeURIComponent(name), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            }).then(() => refreshStatus(true));
+        });
+
+        document.getElementById('train-btn').addEventListener('click', () => {
+            callApi('/train', { method: 'POST' }).then(() => refreshStatus(true));
+        });
+
+        document.getElementById('start-run-btn').addEventListener('click', () => {
+            callApi('/run-start', { method: 'POST' }).then(() => refreshStatus(true));
+        });
+
+        document.getElementById('stop-run-btn').addEventListener('click', () => {
+            callApi('/run-stop', { method: 'POST' }).then(() => refreshStatus(true));
+        });
+
+        document.getElementById('log-refresh-btn').addEventListener('click', () => {
+            refreshLog();
+        });
+
+        document.getElementById('log-clear-btn').addEventListener('click', async () => {
+            const ok = window.confirm('Clear all attendance logs?');
+            if (!ok) return;
+            await callApi('/attendance-log/clear', { method: 'POST' });
+            await refreshLog(true);
+        });
+
+        document.getElementById('refresh-status-btn').addEventListener('click', () => {
+            refreshStatus();
+        });
+
+        refreshStatus(true);
+        refreshLog(true);
+        setInterval(() => {
+            refreshStatus(true);
+        }, 6000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+Flask==3.0.3
+# On Windows, install OpenCV from conda-forge in the conda env.
+opencv-python==4.10.0.84; platform_system != "Windows"
+numpy==1.26.4
+# On Windows, install face_recognition and dlib via conda-forge first.
+face-recognition==1.3.0; platform_system != "Windows"
+setuptools<81
+Pillow==10.4.0
